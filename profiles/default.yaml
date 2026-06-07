@@ -1,0 +1,73 @@
+person:
+  name: Example participant
+  country: ES
+  city: ''
+  email: example@example.org
+  age: ''
+  role: individual participant
+  bio: ''
+  goals: ''
+  availability: ''
+organisation:
+  name: ''
+  country: ''
+  website: ''
+  contact_person: ''
+  contact_email: ''
+languages:
+- English
+- Spanish
+expertise:
+- non-formal education
+- workshop facilitation
+- digital safety
+- well-being
+target_groups:
+- young people
+- educators
+preferred_topics:
+- Inclusion
+- Digital skills
+- Well-being
+- Personal development
+- First aid and preparedness
+preferred_countries:
+- ES
+- IT
+- FR
+- PT
+- IE
+preferred_action_types:
+- Mobility of young people
+- Mobility of youth workers
+- Training Course
+exclusions: []
+support_needs:
+- find an eligible organisation to apply through
+- application form support
+- outreach message support
+participation:
+  route: find_sending_or_host_organisation
+  needs_organisation: true
+  can_apply_as_informal_group: false
+  informal_group_status: ''
+partner_preferences:
+  needed_roles:
+  - sending organisation
+  - host organisation
+  organisation_types:
+  - youth NGO
+  - public body active in youth
+  - social enterprise active in youth
+  - informal group of young people
+  countries:
+  - ES
+  - IT
+  - FR
+  - PT
+  - IE
+outreach:
+  tone: professional, concrete, collaborative
+  signature: 'Best regards,
+
+    Example participant'

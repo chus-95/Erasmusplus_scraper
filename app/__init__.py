@@ -1,0 +1,1 @@
+"""Puente Erasmus application package."""

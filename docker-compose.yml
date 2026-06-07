@@ -1,0 +1,32 @@
+services:
+  puente:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATA_DIR: ${DATA_DIR:-/app/data}
+      DB_PATH: ${DB_PATH:-/app/data/radar.sqlite3}
+      PROFILES_DIR: ${PROFILES_DIR:-/app/profiles}
+      PROFILE_PATH: ${PROFILE_PATH:-/app/profiles/default.yaml}
+      DOWNLOADS_DIR: ${DOWNLOADS_DIR:-/app/downloads}
+      DEFAULT_CALL_YEAR: ${DEFAULT_CALL_YEAR:-2024}
+      DEFAULT_PROJECT_STATUS: ${DEFAULT_PROJECT_STATUS:-ongoing}
+      PAGE_SIZE: ${PAGE_SIZE:-100}
+      RATE_LIMIT_SECONDS: ${RATE_LIMIT_SECONDS:-0.25}
+      SALTO_PAGE_SIZE: ${SALTO_PAGE_SIZE:-10}
+      SALTO_DEFAULT_MAX_PAGES: ${SALTO_DEFAULT_MAX_PAGES:-2}
+      SALTO_DAILY_TIMES: ${SALTO_DAILY_TIMES:-09:00,18:00}
+      SALTO_SCHEDULER_ENABLED: ${SALTO_SCHEDULER_ENABLED:-1}
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:31b}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-4-5-20250929}
+    volumes:
+      - ./data:/app/data
+      - ./profiles:/app/profiles
+      - ./downloads:/app/downloads
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

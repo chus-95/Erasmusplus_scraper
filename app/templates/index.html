@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ app_name }}</title>
+    <link rel="stylesheet" href="/static/styles.css?v={{ asset_version }}">
+    <script defer src="/static/app.js?v={{ asset_version }}"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#profile" aria-label="{{ app_name }}">
+        <span class="brand-mark">+</span>
+        <span>{{ app_name }}</span>
+      </a>
+      <div class="topbar-status">
+        <span>{{ summary.open_projects }} abiertos</span>
+        <span>{{ summary.training_offers }} trainings SALTO</span>
+        <span>{{ summary.closed_projects }} cerrados ocultos</span>
+        <span>IA: {{ ai_provider }}</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="route-rail" aria-label="Ruta de trabajo">
+        <div class="rail-heading">
+          <strong>Tu ruta</strong>
+          <span>{{ saved_leads | length }} guardados</span>
+        </div>
+        <nav class="route-list">
+          <a class="route-item" href="#profile">
+            <span>1</span>
+            <strong>Tu caso</strong>
+            <small data-profile-route>{{ profile.person.get('country') or 'país pendiente' }} / {{ profile.person.get('role') or 'rol pendiente' }}</small>
+          </a>
+          <a class="route-item" href="#matches">
+            <span>2</span>
+            <strong>Matches</strong>
+            <small>{{ summary.strong_matches }} fuertes de {{ summary.open_projects }} abiertos</small>
+          </a>
+          <a class="route-item" href="#trainings">
+            <span>3</span>
+            <strong>Trainings SALTO</strong>
+            <small>{{ summary.strong_training_matches }} fuertes de {{ summary.training_offers }} ofertas</small>
+          </a>
+          <a class="route-item" href="#partners">
+            <span>4</span>
+            <strong>Organizaciones</strong>
+            <small>coordinadores y socios reales</small>
+          </a>
+          <a class="route-item" href="#application">
+            <span>5</span>
+            <strong>Solicitud</strong>
+            <small>formulario y respuestas</small>
+          </a>
+        </nav>
+      </aside>
+
+      <div class="workbench">
+        <section id="profile" class="flow-section profile-section">
+          <div class="section-head">
+            <div>
+              <span class="step-label">Paso 1</span>
+              <h1>Cuéntame tu contexto</h1>
+              <p>Pega tu historia, motivación o CV; el asistente rellena el perfil y te pregunta lo que falta.</p>
+            </div>
+          </div>
+
+          <form class="intake-form" action="/api/profile/intake" method="post" data-ajax-target="#profile-result" enctype="multipart/form-data">
+            <div class="quick-grid">
+              <label>País, si quieres fijarlo
+                <input name="person_country" value="{{ profile.person.get('country', '') }}" placeholder="ES">
+              </label>
+              <label>Rol, si quieres fijarlo
+                <input name="person_role" value="{{ profile.person.get('role', '') }}" placeholder="joven, youth worker, estudiante...">
+              </label>
+            </div>
+            <label>Mensaje para el asistente
+              <textarea name="intake_text" rows="7" placeholder="Ejemplo: A year ago, I decided to take a pause in my career... I have been developing workshops... I am building a well-being app... También me interesan primeros auxilios y desarrollo personal."></textarea>
+            </label>
+            <div class="file-field">
+              <span>CV, carta o documento de perfil</span>
+              <div class="file-upload">
+                <input id="profile-upload" class="file-input" type="file" name="upload" accept=".txt,.html,.htm,.pdf,.docx">
+                <label class="upload-trigger" for="profile-upload">Seleccionar archivo</label>
+                <span id="profile-upload-name" class="upload-file-name">Sin archivo seleccionado</span>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit">Rellenar perfil</button>
+              <a class="secondary-action" href="#trainings">Ver trainings SALTO</a>
+            </div>
+          </form>
+
+          <div class="profile-map" aria-label="Mapa actual del perfil">
+            <div>
+              <span>Persona</span>
+              <strong data-profile-name>{{ profile.person.get('name') or 'Sin nombre todavía' }}</strong>
+            </div>
+            <div>
+              <span>País</span>
+              <strong data-profile-country>{{ profile.person.get('country') or 'Pendiente' }}</strong>
+            </div>
+            <div>
+              <span>Rol</span>
+              <strong data-profile-role>{{ profile.person.get('role') or 'Pendiente' }}</strong>
+            </div>
+            <div>
+              <span>Busca</span>
+              <strong data-profile-needed>{{ profile.partner_preferences.get('needed_roles', ['organización elegible'])[:1] | join(', ') or 'organización elegible' }}</strong>
+            </div>
+          </div>
+
+          <div class="pathway-board" aria-label="Rutas de participación posibles">
+            <div class="pathway-board-head">
+              <h2>Rutas posibles</h2>
+              <p>La edad y el rol se evalúan distinto según cada programa.</p>
+            </div>
+            <div class="pathway-grid">
+              {% for pathway in pathways %}
+                <article class="pathway-card pathway-{{ pathway.status }}">
+                  <div class="pathway-title">
+                    <h3>{{ pathway.title }}</h3>
+                    <span>{{ pathway.status_label or pathway.status }}</span>
+                  </div>
+                  <p class="pathway-rule">{{ pathway.age_rule }}</p>
+                  <p>{{ pathway.reason }}</p>
+                  {% if pathway.actions %}
+                    <ul>
+                      {% for action in pathway.actions[:2] %}
+                        <li>{{ action }}</li>
+                      {% endfor %}
+                    </ul>
+                  {% endif %}
+                  {% if pathway.source_url %}
+                    <a class="pathway-source" href="{{ pathway.source_url }}" target="_blank" rel="noopener">Abrir ruta</a>
+                  {% endif %}
+                </article>
+              {% endfor %}
+            </div>
+          </div>
+
+          <details class="manual-details">
+            <summary>Afinar datos específicos</summary>
+            <form class="profile-form" action="/api/profile/save" method="post" data-ajax-target="#profile-result">
+              <label>Tu nombre
+                <input name="person_name" value="{{ profile.person.get('name', '') }}" placeholder="Nombre y apellidos">
+              </label>
+              <label>Tu país de residencia/procedencia
+                <input name="person_country" value="{{ profile.person.get('country', '') }}" placeholder="ES">
+              </label>
+              <label>Email
+                <input name="person_email" value="{{ profile.person.get('email', profile.organisation.get('contact_email', '')) }}" placeholder="tu@email.com">
+              </label>
+              <label>Edad si aplica
+                <input name="person_age" value="{{ profile.person.get('age', '') }}" placeholder="18, 25...">
+              </label>
+              <label>Rol
+                <input name="person_role" value="{{ profile.person.get('role', '') }}" placeholder="joven, youth worker, estudiante, educador...">
+              </label>
+              <label>Idiomas
+                <input name="languages" value="{{ profile_text.languages }}" placeholder="Spanish, English">
+              </label>
+              <label>Tu biografía / experiencia breve
+                <textarea name="person_bio" rows="3" placeholder="Quién eres y qué has hecho hasta ahora">{{ profile_text.person_bio }}</textarea>
+              </label>
+              <label>Qué quieres conseguir
+                <textarea name="person_goals" rows="3" placeholder="Quiero participar, encontrar socios, entrar como partner, crear un grupo informal...">{{ profile_text.person_goals }}</textarea>
+              </label>
+              <label>Experiencia
+                <textarea name="expertise" rows="3" placeholder="inclusión juvenil, educación no formal...">{{ profile_text.expertise }}</textarea>
+              </label>
+              <label>Colectivos
+                <textarea name="target_groups" rows="3" placeholder="jóvenes, educadores, migrantes...">{{ profile_text.target_groups }}</textarea>
+              </label>
+              <label>Intereses de búsqueda
+                <textarea name="preferred_topics" rows="3" placeholder="inclusión, salud mental, empleabilidad...">{{ profile_text.preferred_topics }}</textarea>
+              </label>
+              <label>Países objetivo
+                <input name="preferred_countries" value="{{ profile_text.preferred_countries }}" placeholder="ES, IT, FR">
+              </label>
+              <label>Tipos de oportunidad
+                <input name="preferred_action_types" value="{{ profile_text.preferred_action_types }}" placeholder="Mobility, Cooperation partnerships, courses">
+              </label>
+              <label>Necesito encontrar
+                <input name="needed_roles" value="{{ profile_text.needed_roles }}" placeholder="sending organisation, host organisation, applicant organisation">
+              </label>
+              <label>Tipo de organización objetivo
+                <input name="organisation_types" value="{{ profile_text.organisation_types }}" placeholder="youth NGO, university, training centre, informal group...">
+              </label>
+              <label>Apoyos que necesito
+                <input name="support_needs" value="{{ profile_text.support_needs }}" placeholder="encontrar organización, formulario, contacto, presupuesto...">
+              </label>
+              <label>Entidad que representas, si existe
+                <input name="organisation_name" value="{{ profile.organisation.get('name', '') }}" placeholder="Opcional; déjalo vacío si eres persona individual">
+              </label>
+              <label>Web de esa entidad, si existe
+                <input name="website" value="{{ profile.organisation.get('website', '') }}" placeholder="https://...">
+              </label>
+              <label>Contacto de esa entidad, si existe
+                <input name="contact_person" value="{{ profile.organisation.get('contact_person', '') }}">
+              </label>
+              <label>Email de esa entidad, si existe
+                <input name="contact_email" value="{{ profile.organisation.get('contact_email', profile.organisation.get('email', '')) }}">
+              </label>
+              <label>Disponibilidad
+                <input name="availability" value="{{ profile.person.get('availability', '') }}" placeholder="fechas, duración, presencial/online...">
+              </label>
+              <label>Excluir
+                <input name="exclusions" value="{{ profile_text.exclusions }}" placeholder="temas o entidades que no encajan">
+              </label>
+              <button type="submit">Guardar perfil</button>
+            </form>
+          </details>
+          <div id="profile-result" class="result-box" role="status">Perfil listo para buscar oportunidades abiertas.</div>
+        </section>
+
+        <section id="matches" class="flow-section">
+          <div class="section-head split-head">
+            <div>
+              <span class="step-label">Paso 2</span>
+              <h2>Oportunidades priorizadas</h2>
+              <p>Proyectos abiertos de Erasmus+ ordenados por encaje con tu mapa.</p>
+            </div>
+            <div class="section-metric">
+              <strong>{{ summary.strong_matches }}</strong>
+              <span>matches fuertes</span>
+            </div>
+          </div>
+
+          <form class="sync-strip" action="/api/sync/run" method="post" data-ajax-target="#sync-result">
+            <label>Convocatoria
+              <input name="call_year" value="{{ settings.default_call_year }}">
+            </label>
+            <label>Estado
+              <select name="status">
+                <option value="ongoing" selected>Abiertos</option>
+              </select>
+            </label>
+            <label>Páginas
+              <input name="max_pages" type="number" min="1" max="20" value="1">
+            </label>
+            <label>Búsqueda
+              <input name="keyword" placeholder="opcional">
+            </label>
+            <button type="submit">Buscar ahora</button>
+          </form>
+          <div id="sync-result" class="result-box" role="status">Abiertos: {{ summary.open_projects }}. Cerrados ocultos: {{ summary.closed_projects }}.</div>
+
+          {% if opportunities %}
+            <div class="opportunity-list">
+              {% for item in opportunities %}
+                <article class="opportunity-row">
+                  <div class="score-cell">
+                    <strong>{{ item.score or 0 }}</strong>
+                    <span>match</span>
+                  </div>
+                  <div class="opportunity-main">
+                    <div class="row-title">
+                      <h3>{{ item.title }}</h3>
+                      <span>{{ item.status or 'ongoing' }}</span>
+                    </div>
+                    <p class="meta-line">{{ item.reference }} / {{ item.call_year }} / {{ item.action_type }}</p>
+                    {% if item.topics %}
+                      <div class="chip-line">
+                        {% for topic in item.topics[:4] %}
+                          <span>{{ topic }}</span>
+                        {% endfor %}
+                      </div>
+                    {% endif %}
+                    {% if item.reasons %}
+                      <p class="reason-line">{{ item.reasons[:2] | join(' · ') }}</p>
+                    {% endif %}
+                    <div class="row-actions">
+                      <button type="button" data-chat-reference="{{ item.reference }}">Preguntar encaje</button>
+                      <form action="/api/opportunities/{{ item.reference }}/interesting" method="post" data-ajax-target="#lead-result">
+                        <button type="submit">Me interesa</button>
+                      </form>
+                    </div>
+                  </div>
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty-state">Completa tu caso y pulsa “Buscar ahora” para generar tus primeros matches abiertos.</div>
+          {% endif %}
+          <div id="lead-result" class="result-box" role="status">Cuando marques “Me interesa”, se guardará la oportunidad y se descargará su ficha.</div>
+        </section>
+
+        <section id="trainings" class="flow-section">
+          <div class="section-head split-head">
+            <div>
+              <span class="step-label">Paso 3</span>
+              <h2>Trainings SALTO</h2>
+              <p>Ofertas del European Training Calendar con deadline, elegibilidad, idioma y encaje personal.</p>
+            </div>
+            <div class="section-metric">
+              <strong>{{ summary.strong_training_matches }}</strong>
+              <span>matches SALTO</span>
+            </div>
+          </div>
+
+          <form class="sync-strip salto-sync-strip" action="/api/salto/sync/run" method="post" data-ajax-target="#salto-sync-result">
+            <label>País participante
+              <select name="participating_country">
+                <option value="">Todos</option>
+                <option value="country-27" {% if profile.person.get('country') == 'ES' %}selected{% endif %}>Spain</option>
+                <option value="country-14">Ireland</option>
+                <option value="country-15">Italy</option>
+                <option value="country-9">France</option>
+                <option value="country-23">Portugal</option>
+              </select>
+            </label>
+            <label>Tipo
+              <select name="activity_type">
+                <option value="">Todos</option>
+                <option value="4">Training Course</option>
+                <option value="1">Study Visit</option>
+                <option value="2">Partnership-building</option>
+                <option value="3">Seminar</option>
+                <option value="8">E-learning</option>
+                <option value="9">Conference</option>
+              </select>
+            </label>
+            <label>Páginas
+              <input name="max_pages" type="number" min="1" max="10" value="{{ settings.salto_default_max_pages }}">
+            </label>
+            <label>Búsqueda
+              <input name="keyword" placeholder="digital safety, wellbeing...">
+            </label>
+            <input type="hidden" name="fetch_details" value="true">
+            <button type="submit">Buscar SALTO</button>
+          </form>
+          <div id="salto-sync-result" class="result-box" role="status">Automático: {{ settings.salto_daily_times | join(' y ') }}. Manual: busca ahora para actualizar y recalcular matches.</div>
+
+          {% if training_offers %}
+            <div class="opportunity-list">
+              {% for item in training_offers %}
+                <article class="opportunity-row training-row">
+                  <div class="score-cell">
+                    <strong>{{ item.score or 0 }}</strong>
+                    <span>match</span>
+                  </div>
+                  <div class="opportunity-main">
+                    <div class="row-title">
+                      <h3>{{ item.title }}</h3>
+                      <span>{{ item.application_status or 'new' }}</span>
+                    </div>
+                    <p class="meta-line">
+                      SALTO {{ item.external_id }} / {{ item.activity_type or 'tipo pendiente' }}
+                      {% if item.activity_start_date %} / {{ item.activity_start_date }}{% endif %}
+                      {% if item.activity_country %} / {{ item.activity_country }}{% endif %}
+                    </p>
+                    <div class="chip-line">
+                      {% if item.application_deadline_date %}<span>Deadline {{ item.application_deadline_date }}</span>{% endif %}
+                      {% for language in item.working_languages[:2] %}<span>{{ language }}</span>{% endfor %}
+                      {% for group in item.eligible_participant_groups[:2] %}<span>{{ group }}</span>{% endfor %}
+                    </div>
+                    {% if item.summary %}
+                      <p class="reason-line">{{ item.summary }}</p>
+                    {% endif %}
+                    {% if item.reasons %}
+                      <p class="reason-line">{{ item.reasons[:2] | join(' · ') }}</p>
+                    {% endif %}
+                    {% if item.warnings %}
+                      <p class="warning-line">Revisar: {{ item.warnings[:2] | join(' · ') }}</p>
+                    {% endif %}
+                    {% if item.for_whom %}
+                      <div class="training-detail-block">
+                        <span>Para quién</span>
+                        <p>{{ item.for_whom[:520] }}{% if item.for_whom|length > 520 %}...{% endif %}</p>
+                      </div>
+                    {% endif %}
+                    {% if item.participation_fee or item.accommodation_and_food or item.travel_reimbursement or item.participant_count %}
+                      <div class="training-info-grid">
+                        {% if item.participant_count %}
+                          <div><span>Plazas</span><strong>{{ item.participant_count }}</strong></div>
+                        {% endif %}
+                        {% if item.participation_fee %}
+                          <div><span>Participation fee</span><strong>{{ item.participation_fee[:180] }}{% if item.participation_fee|length > 180 %}...{% endif %}</strong></div>
+                        {% endif %}
+                        {% if item.accommodation_and_food %}
+                          <div><span>Accommodation and food</span><strong>{{ item.accommodation_and_food[:180] }}{% if item.accommodation_and_food|length > 180 %}...{% endif %}</strong></div>
+                        {% endif %}
+                        {% if item.travel_reimbursement %}
+                          <div><span>Travel reimbursement</span><strong>{{ item.travel_reimbursement[:180] }}{% if item.travel_reimbursement|length > 180 %}...{% endif %}</strong></div>
+                        {% endif %}
+                      </div>
+                    {% endif %}
+                    <div class="row-actions">
+                      <button type="button" data-chat-training="{{ item.external_id }}">Preguntar encaje</button>
+                      <button type="button" data-chat-training="{{ item.external_id }}" data-chat-training-mode="pathways">Ver alternativas</button>
+                      {% if item.canonical_url %}
+                        <a class="secondary-action" href="{{ item.canonical_url }}" target="_blank" rel="noreferrer">Ver curso</a>
+                      {% endif %}
+                      {% if item.application_url %}
+                        <a class="secondary-action" href="{{ item.application_url }}" target="_blank" rel="noreferrer">Aplicar</a>
+                      {% endif %}
+                      <form action="/api/training-offers/{{ item.external_id }}/status" method="post" data-ajax-target="#training-result">
+                        <input type="hidden" name="status" value="interesting">
+                        <button type="submit">Guardar</button>
+                      </form>
+                    </div>
+                  </div>
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty-state">Pulsa “Buscar SALTO” para traer cursos del calendario y compararlos con tu perfil.</div>
+          {% endif %}
+          <div id="training-result" class="result-box" role="status">Selecciona un training para usarlo como contexto del asistente.</div>
+        </section>
+
+        <section id="partners" class="flow-section">
+          <div class="section-head">
+            <div>
+              <span class="step-label">Paso 4</span>
+              <h2>Organizaciones candidatas</h2>
+              <p>Coordinadores y socios extraídos de las oportunidades que guardas.</p>
+            </div>
+          </div>
+
+          {% if saved_leads %}
+            <div class="lead-list">
+              {% for item in saved_leads %}
+                <article class="lead-row">
+                  <div class="lead-main">
+                    <h3>{{ item.title }}</h3>
+                    <p class="meta-line">{{ item.reference }} / {{ item.lead_status }}{% if item.pdf_path %} / ficha descargada{% endif %}</p>
+                    <div class="row-actions">
+                      <button type="button" data-chat-reference="{{ item.reference }}">Preparar estrategia</button>
+                      <form action="/api/generate/contact" method="post" data-ajax-target="#partner-result">
+                        <input type="hidden" name="reference" value="{{ item.reference }}">
+                        <button type="submit">Borrador de contacto</button>
+                      </form>
+                    </div>
+                  </div>
+                  {% if item.participants %}
+                    <div class="participant-list">
+                      {% for participant in item.participants %}
+                        <button type="button" class="participant-chip" data-chat-reference="{{ item.reference }}" data-chat-organisation="{{ participant.name }}">
+                          <strong>{{ participant.name }}</strong>
+                          <span>{{ participant.role }} / {{ participant.country }}{% if participant.website %} / {{ participant.website }}{% endif %}</span>
+                        </button>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty-state">Marca una oportunidad como interesante para ver sus organizaciones y preparar contacto.</div>
+          {% endif %}
+          <div id="partner-result" class="result-box" role="status">Selecciona una organización o genera un borrador de contacto.</div>
+        </section>
+
+        <section id="application" class="flow-section">
+          <div class="section-head">
+            <div>
+              <span class="step-label">Paso 5</span>
+              <h2>Solicitud</h2>
+              <p>Analiza un formulario y redacta respuestas revisables con tu perfil, proyecto o training elegido.</p>
+            </div>
+          </div>
+
+          <form class="application-form" action="/api/forms/analyze" method="post" data-ajax-target="#form-result" enctype="multipart/form-data">
+            <label>Proyecto seleccionado
+              <input name="reference" placeholder="elige una oportunidad para rellenarlo">
+            </label>
+            <label>Texto del formulario
+              <textarea name="form_text" rows="6" placeholder="Applicant organisation name *&#10;Contact person *&#10;Why are you a good participant or partner?"></textarea>
+            </label>
+            <div class="file-field">
+              <span>Archivo del formulario</span>
+              <div class="file-upload">
+                <input id="form-upload" class="file-input" type="file" name="upload" accept=".txt,.html,.htm,.pdf,.docx">
+                <label class="upload-trigger" for="form-upload">Seleccionar archivo</label>
+                <span id="form-upload-name" class="upload-file-name">Sin archivo seleccionado</span>
+              </div>
+            </div>
+            <button type="submit">Analizar formulario</button>
+          </form>
+          <div id="form-result" class="result-box" role="status">Después del análisis, el asistente tendrá el formulario como contexto.</div>
+        </section>
+      </div>
+
+      <aside class="assistant-panel" aria-label="Asistente">
+        <section class="next-action">
+          <span>Siguiente acción</span>
+          {% if not profile.person.get('country') %}
+            <strong>Añade tu país y rol para filtrar mejor.</strong>
+          {% elif not training_offers %}
+            <strong>Busca trainings SALTO con tu mapa actual.</strong>
+          {% elif not opportunities %}
+            <strong>Busca proyectos abiertos con tu mapa actual.</strong>
+          {% elif not saved_leads %}
+            <strong>Marca una oportunidad que realmente quieras seguir.</strong>
+          {% else %}
+            <strong>Prepara contacto o analiza un formulario.</strong>
+          {% endif %}
+        </section>
+
+        <section class="chat-tool">
+          <div class="chat-heading">
+            <h2>Asistente</h2>
+            <span id="ai-provider-badge">{{ ai_provider }}</span>
+          </div>
+          <form id="chat-form" action="/api/chat" method="post">
+            <input id="chat-reference" name="reference" type="hidden" value="">
+            <input id="chat-training-id" name="training_id" type="hidden" value="">
+            <input id="chat-form-id" name="form_id" type="hidden">
+            <div class="ai-config" aria-label="Configuración de IA">
+              <label>Proveedor
+                <select id="ai-provider-select" name="ai_provider">
+                  <option value="none" {% if ai_provider == 'none' %}selected{% endif %}>Sin IA</option>
+                  <option value="ollama" {% if ai_provider == 'ollama' %}selected{% endif %}>Ollama local</option>
+                  <option value="openai" {% if ai_provider == 'openai' %}selected{% endif %}>OpenAI</option>
+                  <option value="anthropic" {% if ai_provider == 'anthropic' %}selected{% endif %}>Claude</option>
+                </select>
+              </label>
+              <label>Modelo
+                <select id="ai-model-select" name="ai_model">
+                  <option value="{{ settings.ollama_model }}">{{ settings.ollama_model }}</option>
+                </select>
+              </label>
+              <button id="refresh-ollama-models" class="secondary-action" type="button">Modelos Ollama</button>
+              <details class="ai-key-details">
+                <summary>Claves API temporales</summary>
+                <label>OpenAI key temporal
+                  <input name="openai_api_key" type="password" autocomplete="off" placeholder="usa .env o pega temporalmente">
+                </label>
+                <label>Claude key temporal
+                  <input name="anthropic_api_key" type="password" autocomplete="off" placeholder="usa .env o pega temporalmente">
+                </label>
+                <p>No se guardan en disco; solo viajan en esta petición de chat.</p>
+              </details>
+              <span id="ai-status-line">Cargando modelos...</span>
+            </div>
+            <label>Mensaje
+              <textarea name="message" rows="5" required placeholder="Ayúdame a definir mi perfil, elegir una organización y preparar la solicitud."></textarea>
+            </label>
+            <button type="submit">Preguntar</button>
+          </form>
+          <div id="chat-log" class="chat-log" aria-live="polite">
+            <div class="assistant-message">Dime quién eres, desde qué país participas y qué buscas. Si eliges un proyecto u organización, mantendré ese contexto.</div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </body>
+</html>
